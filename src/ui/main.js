@@ -96,29 +96,33 @@ window.Schemio = {
             })
         });
 
+        // Listen for selection changes
+        if (options.onSelectionChanged) {
+            const emitSelection = () => {
+                const sc = getSchemeContainer();
+                if (sc) options.onSelectionChanged(sc.selectedItems.map(item => ({
+                    id: item.id, name: item.name || item.text || item.id, shape: item.shape,
+                    meta: item.meta ? { ...item.meta } : {},
+                })));
+            };
+            EditorEventBus.item.selected.any.$on(editorId, emitSelection);
+            EditorEventBus.item.deselected.any.$on(editorId, emitSelection);
+        }
+
         // Navigate Vue component tree to find SchemeContainer
         function getSchemeContainer() {
             try {
-                // vm -> SchemioEditorWebApp -> SchemioEditorApp -> SchemeEditor
                 const webApp = vm.$children && vm.$children[0];
-                console.log('[Schemio] webApp:', webApp?.$options?.name || webApp?.constructor?.name, 'children:', webApp?.$children?.length);
                 if (!webApp || !webApp.$children) return null;
                 const editorApp = webApp.$children[0];
-                console.log('[Schemio] editorApp:', editorApp?.$options?.name || editorApp?.constructor?.name, 'children:', editorApp?.$children?.length);
                 if (!editorApp || !editorApp.$children) return null;
-                for (let i = 0; i < editorApp.$children.length; i++) {
-                    const child = editorApp.$children[i];
-                    console.log(`[Schemio] child[${i}]:`, child?.$options?.name || child?.constructor?.name,
-                        'mode:', child.mode,
-                        'schemeContainer:', !!child.schemeContainer,
-                        'interactiveSchemeContainer:', !!child.interactiveSchemeContainer);
+                for (const child of editorApp.$children) {
                     if (child.schemeContainer && child.mode === 'edit') return child.schemeContainer;
                     if (child.interactiveSchemeContainer) return child.interactiveSchemeContainer;
                     if (child.schemeContainer) return child.schemeContainer;
                 }
                 return null;
             } catch (e) {
-                console.error('[Schemio] getSchemeContainer error:', e);
                 return null;
             }
         }
@@ -127,12 +131,9 @@ window.Schemio = {
             editorId,
 
             selectItem(itemId) {
-                console.log('[Schemio] selectItem called with:', itemId);
                 const sc = getSchemeContainer();
-                console.log('[Schemio] schemeContainer:', sc);
                 if (!sc) return false;
                 const item = sc.findItemById(itemId);
-                console.log('[Schemio] found item:', item?.id, item?.name);
                 if (!item) return false;
                 sc.selectItem(item, false);
                 return true;
@@ -144,7 +145,7 @@ window.Schemio = {
                 const item = sc.findItemById(itemId);
                 if (!item) return false;
                 // Center the viewport on the item
-                const el = document.querySelector(querySelector);
+                const el = vm.$el;
                 if (!el) return false;
                 const viewW = el.clientWidth;
                 const viewH = el.clientHeight;
@@ -161,6 +162,71 @@ window.Schemio = {
                 const selected = this.selectItem(itemId);
                 const panned = this.panToItem(itemId);
                 return selected || panned;
+            },
+
+            getSelectedItems() {
+                const sc = getSchemeContainer();
+                if (!sc) return [];
+                return sc.selectedItems.map(item => ({
+                    id: item.id,
+                    name: item.name || item.text || item.id,
+                    shape: item.shape,
+                    meta: item.meta ? { ...item.meta } : {},
+                }));
+            },
+
+            setItemMeta(itemId, key, value) {
+                const sc = getSchemeContainer();
+                if (!sc) return false;
+                const item = sc.findItemById(itemId);
+                if (!item) return false;
+                if (!item.meta) item.meta = {};
+                item.meta[key] = value;
+                return true;
+            },
+
+            updateLinkBadges() {
+                const sc = getSchemeContainer();
+                if (!sc) return;
+                const el = vm.$el;
+                if (!el) return;
+                // Remove existing badges
+                el.querySelectorAll('.arhidraw-link-badge').forEach(b => b.remove());
+                // Add badges for items with linkedDiagramId
+                const svgEl = el.querySelector('svg');
+                if (!svgEl) return;
+                for (const itemId in sc.itemMap) {
+                    const item = sc.itemMap[itemId];
+                    if (item.meta && item.meta.linkedDiagramId) {
+                        const g = svgEl.querySelector(`g[data-svg-item-container-id="${itemId}"]`);
+                        if (!g) continue;
+                        const badge = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                        badge.classList.add('arhidraw-link-badge');
+                        const bx = item.area.w - 4;
+                        const by = -4;
+                        badge.setAttribute('transform', `translate(${bx}, ${by})`);
+                        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                        circle.setAttribute('cx', '0');
+                        circle.setAttribute('cy', '0');
+                        circle.setAttribute('r', '12');
+                        circle.setAttribute('fill', '#6366f1');
+                        circle.setAttribute('stroke', 'white');
+                        circle.setAttribute('stroke-width', '2');
+                        badge.appendChild(circle);
+                        const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                        txt.setAttribute('x', '0');
+                        txt.setAttribute('y', '5');
+                        txt.setAttribute('text-anchor', 'middle');
+                        txt.setAttribute('fill', 'white');
+                        txt.setAttribute('font-size', '14');
+                        txt.setAttribute('font-weight', 'bold');
+                        txt.setAttribute('font-family', 'sans-serif');
+                        txt.setAttribute('style', 'pointer-events:none');
+                        txt.textContent = 'L';
+                        badge.appendChild(txt);
+                        g.appendChild(badge);
+                    }
+                }
             },
 
             destroy() {
