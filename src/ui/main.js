@@ -91,6 +91,11 @@ window.Schemio = {
                         if (options.onSchemeSaveRequested) {
                             options.onSchemeSaveRequested(scheme);
                         }
+                    },
+                    'new-diagram-requested-for-item': (event) => {
+                        if (options.onNewDiagramRequestedForItem) {
+                            options.onNewDiagramRequestedForItem(event.item);
+                        }
                     }
                 }
             })
