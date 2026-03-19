@@ -66,39 +66,47 @@ window.Schemio = {
         const vm = new Vue({
             el: querySelector,
             components: { appComponent },
-            render: h => h('appComponent', {
-                props: {
-                    editorId          : editorId,
-                    scheme            : options.scheme || null,
-                    editorMode        : options.editorMode || 'view',
-                    editAllowed       : options.editAllowed || false,
-                    userStylesEnabled : options.userStylesEnabled || false,
-                    menuOptions       : options.menuOptions || [],
-                    detectBrowserClose: options.detectBrowserClose || false,
-                },
-                on: {
-                    'mode-changed': (mode) => {
-                        if (options.onModeChanged) {
-                            options.onModeChanged(mode);
-                        }
+            data: {
+                currentScheme: options.scheme || null,
+            },
+            render(h) {
+                return h('appComponent', {
+                    props: {
+                        editorId          : editorId,
+                        scheme            : this.currentScheme,
+                        editorMode        : options.editorMode || 'view',
+                        editAllowed       : options.editAllowed || false,
+                        userStylesEnabled : options.userStylesEnabled || false,
+                        menuOptions       : options.menuOptions || [],
+                        detectBrowserClose: options.detectBrowserClose || false,
                     },
-                    'delete-diagram-requested': (docId) => {
-                        if (options.onDeleteDiagram) {
-                            options.onDeleteDiagram(docId);
-                        }
-                    },
-                    'scheme-save-requested': (scheme) => {
-                        if (options.onSchemeSaveRequested) {
-                            options.onSchemeSaveRequested(scheme);
-                        }
-                    },
-                    'new-diagram-requested-for-item': (event) => {
-                        if (options.onNewDiagramRequestedForItem) {
-                            options.onNewDiagramRequestedForItem(event.item);
+                    on: {
+                        'mode-changed': (mode) => {
+                            if (options.onModeChanged) {
+                                options.onModeChanged(mode);
+                            }
+                        },
+                        'delete-diagram-requested': (docId) => {
+                            if (options.onDeleteDiagram) {
+                                options.onDeleteDiagram(docId);
+                            }
+                        },
+                        'scheme-save-requested': (scheme) => {
+                            if (options.onSchemeSaveRequested) {
+                                options.onSchemeSaveRequested(scheme);
+                            }
+                        },
+                        'scheme-update-requested': (scheme) => {
+                            this.currentScheme = scheme;
+                        },
+                        'new-diagram-requested-for-item': (event) => {
+                            if (options.onNewDiagramRequestedForItem) {
+                                options.onNewDiagramRequestedForItem(event.item);
+                            }
                         }
                     }
-                }
-            })
+                });
+            }
         });
 
         // Listen for selection changes
